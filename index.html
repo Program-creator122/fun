@@ -1,371 +1,982 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mobile Pong</title>
-
-<style>
-:root{
-  --bg:#0d1117;
-  --line:#c9d1d9;
-  --paddle:#58a6ff;
-  --ball:#f0f6fc;
-  --score:#e6edf3;
-}
-
-*{
-  box-sizing:border-box;
-  margin:0;
-  padding:0;
-}
-
-body{
-  min-height:100vh;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  align-items:center;
-  background:radial-gradient(circle at top,#1f2937,var(--bg));
-  font-family:Arial,Helvetica,sans-serif;
-  color:var(--score);
-}
-
-.scoreboard{
-  width:min(95vw,800px);
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  font-size:2rem;
-  font-weight:bold;
-  margin-bottom:10px;
-}
-
-#game{
-  position:relative;
-  width:min(95vw,800px);
-  height:min(60vh,480px);
-  background:#111;
-  border:3px solid var(--line);
-  overflow:hidden;
-}
-
-#game::before{
-  content:"";
-  position:absolute;
-  left:50%;
-  top:0;
-  width:4px;
-  height:100%;
-  transform:translateX(-50%);
-  background:repeating-linear-gradient(
-    to bottom,
-    white,
-    white 20px,
-    transparent 20px,
-    transparent 40px
-  );
-}
-
-.paddle{
-  position:absolute;
-  width:14px;
-  height:100px;
-  background:var(--paddle);
-  border-radius:10px;
-}
-
-#ball{
-  position:absolute;
-  width:18px;
-  height:18px;
-  border-radius:50%;
-  background:var(--ball);
-}
-
-/* Mobile Controls */
-
-.mobile-controls{
-  margin-top:15px;
-  display:flex;
-  gap:20px;
-}
-
-.mobile-controls button{
-  width:90px;
-  height:90px;
-  font-size:36px;
-  border:none;
-  border-radius:15px;
-  background:#58a6ff;
-  color:white;
-  font-weight:bold;
-  touch-action:none;
-}
-
-.mobile-controls button:active{
-  transform:scale(0.95);
-}
-
-@media(min-width:900px){
-
-  .mobile-controls{
-    display:none;
-  }
-
-}
-</style>
-</head>
-
-<body>
-
-<div class="scoreboard">
-  <div id="leftScore">0</div>
-  <div>PONG</div>
-  <div id="rightScore">0</div>
-</div>
-
-<div id="game">
-  <div id="leftPaddle" class="paddle"></div>
-  <div id="rightPaddle" class="paddle"></div>
-  <div id="ball"></div>
-</div>
-
-<div class="mobile-controls">
-  <button id="upBtn">⬆</button>
-  <button id="downBtn">⬇</button>
-</div>
-
-<script>
-
-const board=document.getElementById("game");
-
-const leftPaddleEl=document.getElementById("leftPaddle");
-const rightPaddleEl=document.getElementById("rightPaddle");
-const ballEl=document.getElementById("ball");
-
-const leftScoreEl=document.getElementById("leftScore");
-const rightScoreEl=document.getElementById("rightScore");
-
-const upBtn=document.getElementById("upBtn");
-const downBtn=document.getElementById("downBtn");
-
-const boardWidth=board.clientWidth;
-const boardHeight=board.clientHeight;
-
-const leftPaddle={
-  width:14,
-  height:100,
-  x:20,
-  y:(boardHeight-100)/2,
-  speed:8
-};
-
-const rightPaddle={
-  width:14,
-  height:100,
-  x:boardWidth-34,
-  y:(boardHeight-100)/2
-};
-
-const ball={
-  size:18,
-  x:boardWidth/2,
-  y:boardHeight/2,
-  vx:5,
-  vy:3,
-  speed:5
-};
-
-let leftScore=0;
-let rightScore=0;
-
-const keys={
-  ArrowUp:false,
-  ArrowDown:false
-};
-
-function clamp(v,min,max){
-  return Math.min(Math.max(v,min),max);
-}
-
-function updateScoreboard(){
-  leftScoreEl.textContent=leftScore;
-  rightScoreEl.textContent=rightScore;
-}
-
-function resetBall(dir){
-
-  ball.x=boardWidth/2;
-  ball.y=boardHeight/2;
-
-  ball.speed=5;
-
-  ball.vx=dir*ball.speed;
-  ball.vy=(Math.random()*4)-2;
-}
-
-function render(){
-
-  leftPaddleEl.style.left=leftPaddle.x+"px";
-  leftPaddleEl.style.top=leftPaddle.y+"px";
-
-  rightPaddleEl.style.left=rightPaddle.x+"px";
-  rightPaddleEl.style.top=rightPaddle.y+"px";
-
-  ballEl.style.left=(ball.x-ball.size/2)+"px";
-  ballEl.style.top=(ball.y-ball.size/2)+"px";
-}
-
-function updateLeftPaddle(){
-
-  if(keys.ArrowUp){
-    leftPaddle.y-=leftPaddle.speed;
-  }
-
-  if(keys.ArrowDown){
-    leftPaddle.y+=leftPaddle.speed;
-  }
-
-  leftPaddle.y=clamp(
-    leftPaddle.y,
-    0,
-    boardHeight-leftPaddle.height
-  );
-}
-
-function updateRightPaddle(){
-
-  let target=ball.y-rightPaddle.height/2;
-
-  rightPaddle.y+=(target-rightPaddle.y)*0.10;
-
-  rightPaddle.y=clamp(
-    rightPaddle.y,
-    0,
-    boardHeight-rightPaddle.height
-  );
-}
-
-function paddleCollision(paddle,isLeft){
-
-  const ballLeft=ball.x-ball.size/2;
-  const ballRight=ball.x+ball.size/2;
-  const ballTop=ball.y-ball.size/2;
-  const ballBottom=ball.y+ball.size/2;
-
-  const paddleLeft=paddle.x;
-  const paddleRight=paddle.x+paddle.width;
-  const paddleTop=paddle.y;
-  const paddleBottom=paddle.y+paddle.height;
-
-  if(
-    ballRight>paddleLeft &&
-    ballLeft<paddleRight &&
-    ballBottom>paddleTop &&
-    ballTop<paddleBottom
-  ){
-
-    const hit=
-      (ball.y-(paddle.y+paddle.height/2))
-      /(paddle.height/2);
-
-    if(isLeft){
-      ball.vx=Math.abs(ball.vx);
-    }else{
-      ball.vx=-Math.abs(ball.vx);
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Pong - Local Multiplayer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #090d18;
+      --surface: #111827;
+      --surface-raised: #182235;
+      --line: #334155;
+      --text: #f8fafc;
+      --muted: #9aa8bd;
+      --blue: #60a5fa;
+      --pink: #f472b6;
+      --ball: #f8fafc;
     }
 
-    ball.vy=hit*5;
-  }
-}
+    * {
+      box-sizing: border-box;
+    }
 
-function updateBall(){
+    body {
+      min-width: 280px;
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      padding: clamp(16px, 4vw, 36px);
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 50% 0, #1d2b45 0, transparent 56%),
+        var(--background);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
 
-  ball.x+=ball.vx;
-  ball.y+=ball.vy;
+    button {
+      color: inherit;
+      font: inherit;
+    }
 
-  if(ball.y<=ball.size/2 ||
-     ball.y>=boardHeight-ball.size/2){
-      ball.vy*=-1;
-  }
+    .page {
+      width: min(100%, 1060px);
+      display: grid;
+      gap: clamp(14px, 2.5vh, 24px);
+    }
 
-  paddleCollision(leftPaddle,true);
-  paddleCollision(rightPaddle,false);
+    .masthead,
+    .matchup,
+    .player,
+    .toolbar,
+    .mode-switch,
+    .mobile-controls,
+    .player-controls {
+      display: flex;
+      align-items: center;
+    }
 
-  if(ball.x<0){
-    rightScore++;
+    .masthead {
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: grid;
+      gap: 4px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 3vw, 1.8rem);
+      letter-spacing: 0.16em;
+    }
+
+    .brand p,
+    .connection-status,
+    .key-hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .matchup {
+      gap: clamp(16px, 4vw, 44px);
+    }
+
+    .player {
+      gap: 12px;
+    }
+
+    .player-name {
+      display: grid;
+      gap: 2px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .player-name strong {
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .score {
+      min-width: 36px;
+      font-size: clamp(1.75rem, 5vw, 2.6rem);
+      font-variant-numeric: tabular-nums;
+      font-weight: 750;
+      line-height: 1;
+      text-align: center;
+    }
+
+    .player:first-child .score {
+      color: var(--blue);
+    }
+
+    .player:last-child .score {
+      color: var(--pink);
+    }
+
+    .toolbar {
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .mode-switch {
+      gap: 8px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #0e1625;
+    }
+
+    .mode-button,
+    .pause-button,
+    .start-button {
+      min-height: 42px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 0 14px;
+      background: transparent;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+    }
+
+    .mode-button {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .mode-button[aria-pressed="true"] {
+      border-color: #3b4e6b;
+      background: var(--surface-raised);
+      color: var(--text);
+    }
+
+    .pause-button {
+      border-color: var(--line);
+      background: var(--surface);
+      font-size: 0.88rem;
+    }
+
+    .pause-button[hidden] {
+      display: none;
+    }
+
+    button:hover {
+      border-color: #64748b;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:focus-visible {
+      outline: 3px solid #facc15;
+      outline-offset: 3px;
+    }
+
+    .arena {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border: 2px solid #718096;
+      border-radius: 14px;
+      background:
+        radial-gradient(ellipse at center, #121b2a, #080c14 78%);
+      box-shadow: 0 24px 70px #0008, inset 0 0 50px #0008;
+      isolation: isolate;
+    }
+
+    .arena::before {
+      position: absolute;
+      z-index: -1;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 3px;
+      background: repeating-linear-gradient(
+        to bottom,
+        #dbeafe 0,
+        #dbeafe 12px,
+        transparent 12px,
+        transparent 24px
+      );
+      content: "";
+      opacity: 0.6;
+      transform: translateX(-50%);
+    }
+
+    .paddle,
+    .ball {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .paddle {
+      border-radius: 999px;
+      box-shadow: 0 0 18px currentColor;
+    }
+
+    #leftPaddle {
+      background: var(--blue);
+      color: var(--blue);
+    }
+
+    #rightPaddle {
+      background: var(--pink);
+      color: var(--pink);
+    }
+
+    .ball {
+      border-radius: 50%;
+      background: var(--ball);
+      box-shadow: 0 0 18px #fff9;
+    }
+
+    .overlay {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #080c14b8;
+      text-align: center;
+      backdrop-filter: blur(5px);
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .overlay-card {
+      width: min(100%, 420px);
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+    }
+
+    .overlay h2 {
+      margin: 0;
+      font-size: clamp(1.65rem, 5vw, 2.6rem);
+    }
+
+    .overlay p {
+      margin: 0;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .start-button {
+      min-height: 48px;
+      margin-top: 6px;
+      padding: 0 24px;
+      background: #2563eb;
+      font-weight: 700;
+    }
+
+    .start-button:hover {
+      border-color: #93c5fd;
+      background: #1d4ed8;
+    }
+
+    .live-message {
+      min-height: 1.25em;
+      margin: -4px 0 0;
+      color: #cbd5e1;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .mobile-controls {
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .player-controls {
+      flex: 1;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .player-controls[hidden] {
+      display: none;
+    }
+
+    .player-controls-label {
+      margin-right: 4px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .control-button {
+      width: 56px;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.25rem;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .control-button[data-player="left"] {
+      border-color: #315886;
+    }
+
+    .control-button[data-player="right"] {
+      border-color: #784365;
+    }
+
+    .help {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    .help p {
+      margin: 0;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 18px 14px;
+      }
+
+      .page {
+        gap: 16px;
+      }
+
+      .masthead {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .matchup {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .toolbar {
+        align-items: flex-start;
+      }
+
+      .mode-switch {
+        flex: 1;
+      }
+
+      .mode-button {
+        flex: 1;
+        padding: 0 8px;
+        font-size: 0.8rem;
+      }
+
+      .pause-button {
+        padding: 0 10px;
+      }
+
+      .arena {
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+      }
+
+      .mobile-controls {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .player-controls {
+        gap: 6px;
+      }
+
+      .player-controls-label {
+        margin-right: 0;
+        font-size: 0.72rem;
+      }
+
+      .control-button {
+        width: 48px;
+        min-height: 46px;
+      }
+
+      .help {
+        flex-direction: column;
+        gap: 4px;
+      }
+    }
+
+    @media (max-height: 520px) and (orientation: landscape) {
+      body {
+        padding: 10px 24px;
+      }
+
+      .page {
+        gap: 8px;
+      }
+
+      .masthead {
+        flex-direction: row;
+        align-items: center;
+      }
+
+      .brand p,
+      .help {
+        display: none;
+      }
+
+      .arena {
+        width: auto;
+        height: min(52vh, 390px);
+        aspect-ratio: 16 / 9;
+        justify-self: center;
+      }
+
+      .mobile-controls {
+        justify-content: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="brand">
+        <h1>PONG</h1>
+        <p>First to 7 points wins</p>
+      </div>
+      <div class="matchup" aria-label="Score">
+        <div class="player">
+          <div class="player-name"><strong id="leftName">Player 1</strong><span>Blue paddle</span></div>
+          <span class="score" id="leftScore" aria-label="Player 1 score">0</span>
+        </div>
+        <div class="player">
+          <span class="score" id="rightScore" aria-label="Player 2 score">0</span>
+          <div class="player-name"><strong id="rightName">Player 2</strong><span>Pink paddle</span></div>
+        </div>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Game options">
+      <div class="mode-switch" role="group" aria-label="Game mode">
+        <button class="mode-button" type="button" data-mode="two-player" aria-pressed="true">2 players</button>
+        <button class="mode-button" type="button" data-mode="cpu" aria-pressed="false">vs computer</button>
+      </div>
+      <button class="pause-button" id="pauseButton" type="button" hidden>Pause</button>
+    </section>
+
+    <section class="arena" id="game" aria-label="Pong playfield">
+      <div class="paddle" id="leftPaddle" aria-hidden="true"></div>
+      <div class="paddle" id="rightPaddle" aria-hidden="true"></div>
+      <div class="ball" id="ball" aria-hidden="true"></div>
+      <div class="overlay" id="overlay" aria-live="polite">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">Ready to play?</h2>
+          <p id="overlayMessage">Choose a mode, then be the first to score 7 points.</p>
+          <button class="start-button" id="startButton" type="button">Start match</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="live-message" id="liveMessage" aria-live="polite"></p>
+
+    <section class="mobile-controls" aria-label="Touch controls">
+      <div class="player-controls" id="leftControls">
+        <span class="player-controls-label">P1</span>
+        <button class="control-button" type="button" data-player="left" data-direction="-1" aria-label="Player 1 move up">↑</button>
+        <button class="control-button" type="button" data-player="left" data-direction="1" aria-label="Player 1 move down">↓</button>
+      </div>
+      <div class="player-controls" id="rightControls">
+        <span class="player-controls-label">P2</span>
+        <button class="control-button" type="button" data-player="right" data-direction="-1" aria-label="Player 2 move up">↑</button>
+        <button class="control-button" type="button" data-player="right" data-direction="1" aria-label="Player 2 move down">↓</button>
+      </div>
+    </section>
+
+    <footer class="help">
+      <p>Keyboard: P1 <strong>W / S</strong> · P2 <strong>↑ / ↓</strong> · <strong>Space</strong> to start or pause</p>
+      <p class="connection-status" id="connectionStatus">Connect up to two gamepads to play with controllers.</p>
+    </footer>
+  </main>
+
+  <script>
+    "use strict";
+
+    const WINNING_SCORE = 7;
+    const PADDLE_SPEED = 1.35;
+    const MAX_BALL_SPEED_X = 1.55;
+    const GAMEPAD_DEADZONE = 0.2;
+
+    const board = document.getElementById("game");
+    const leftPaddleEl = document.getElementById("leftPaddle");
+    const rightPaddleEl = document.getElementById("rightPaddle");
+    const ballEl = document.getElementById("ball");
+    const leftScoreEl = document.getElementById("leftScore");
+    const rightScoreEl = document.getElementById("rightScore");
+    const leftNameEl = document.getElementById("leftName");
+    const rightNameEl = document.getElementById("rightName");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayMessage = document.getElementById("overlayMessage");
+    const startButton = document.getElementById("startButton");
+    const pauseButton = document.getElementById("pauseButton");
+    const liveMessage = document.getElementById("liveMessage");
+    const connectionStatus = document.getElementById("connectionStatus");
+    const rightControls = document.getElementById("rightControls");
+
+    const game = {
+      mode: "two-player",
+      status: "ready",
+      leftScore: 0,
+      rightScore: 0,
+      winner: null,
+      serveDirection: 1,
+      lastFrame: 0,
+      pointTimer: null
+    };
+
+    const paddles = {
+      left: { y: 0.5 },
+      right: { y: 0.5 }
+    };
+
+    const ball = { x: 0.5, y: 0.5, vx: 0, vy: 0 };
+    const held = {
+      leftUp: false,
+      leftDown: false,
+      rightUp: false,
+      rightDown: false
+    };
+    const pressedStartButtons = new Set();
+    const pointerControls = new Map();
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function getDimensions() {
+      const width = board.clientWidth;
+      const height = board.clientHeight;
+
+      return {
+        width,
+        height,
+        paddleWidth: clamp(width * 0.017, 10, 17),
+        paddleHeight: clamp(height * 0.2, 44, 104),
+        ballSize: clamp(height * 0.045, 12, 21),
+        leftX: 16,
+        rightX: width - 16 - clamp(width * 0.017, 10, 17)
+      };
+    }
+
+    function updateScoreboard() {
+      leftScoreEl.textContent = String(game.leftScore);
+      rightScoreEl.textContent = String(game.rightScore);
+    }
+
+    function updateModeUI() {
+      document.querySelectorAll("[data-mode]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.mode === game.mode));
+      });
+
+      rightNameEl.textContent = game.mode === "cpu" ? "Computer" : "Player 2";
+      rightControls.hidden = game.mode === "cpu";
+    }
+
+    function showOverlay(title, message, buttonText) {
+      overlayTitle.textContent = title;
+      overlayMessage.textContent = message;
+      startButton.textContent = buttonText;
+      overlay.hidden = false;
+    }
+
+    function updateGameUI() {
+      const visible = game.status === "ready" || game.status === "paused" || game.status === "gameover";
+      overlay.hidden = !visible;
+      pauseButton.hidden = game.status !== "running";
+
+      if (game.status === "ready") {
+        showOverlay("Ready to play?", "Choose a mode, then be the first to score 7 points.", "Start match");
+      } else if (game.status === "paused") {
+        showOverlay("Paused", "The match is waiting for you.", "Resume match");
+      } else if (game.status === "gameover") {
+        const winnerName = game.winner === "left"
+          ? game.mode === "cpu" ? "You" : "Player 1"
+          : game.mode === "cpu" ? "Computer" : "Player 2";
+        const title = winnerName === "You" ? "You win!" : `${winnerName} wins!`;
+        showOverlay(title, `Final score: ${game.leftScore} - ${game.rightScore}`, "Play again");
+      }
+    }
+
+    function updateConnectionStatus() {
+      if (!navigator.getGamepads) {
+        connectionStatus.textContent = "Gamepads are not supported by this browser.";
+        return;
+      }
+
+      const connected = Array.from(navigator.getGamepads()).filter(Boolean).length;
+      connectionStatus.textContent = connected === 0
+        ? "Connect up to two gamepads to play with controllers."
+        : `${connected} gamepad${connected === 1 ? "" : "s"} connected · left stick or D-pad to move`;
+    }
+
+    function resetBall(direction) {
+      game.serveDirection = direction;
+      ball.x = 0.5;
+      ball.y = 0.5;
+      ball.vx = direction * 0.82;
+      ball.vy = (Math.random() * 0.65) - 0.325;
+      paddles.left.y = 0.5;
+      paddles.right.y = 0.5;
+    }
+
+    function clearPointTimer() {
+      if (game.pointTimer !== null) {
+        window.clearTimeout(game.pointTimer);
+        game.pointTimer = null;
+      }
+    }
+
+    function startMatch() {
+      const resume = game.status === "paused";
+      clearPointTimer();
+      if (game.status === "gameover") {
+        game.leftScore = 0;
+        game.rightScore = 0;
+        game.winner = null;
+        updateScoreboard();
+      }
+
+      game.status = "running";
+      liveMessage.textContent = "";
+      if (!resume) resetBall(game.serveDirection);
+      updateGameUI();
+    }
+
+    function pauseMatch() {
+      if (game.status !== "running") return;
+      game.status = "paused";
+      liveMessage.textContent = "Match paused.";
+      updateGameUI();
+    }
+
+    function togglePlayback() {
+      if (game.status === "running") {
+        pauseMatch();
+      } else if (game.status !== "point") {
+        startMatch();
+      }
+    }
+
+    function changeMode(mode) {
+      if (mode === game.mode) return;
+      clearPointTimer();
+      game.mode = mode;
+      game.leftScore = 0;
+      game.rightScore = 0;
+      game.winner = null;
+      game.status = "ready";
+      liveMessage.textContent = "";
+      updateScoreboard();
+      updateModeUI();
+      resetBall(1);
+      updateGameUI();
+    }
+
+    function getGamepadDirection(gamepad) {
+      if (!gamepad) return 0;
+
+      const axis = gamepad.axes && Number.isFinite(gamepad.axes[1]) ? gamepad.axes[1] : 0;
+      const upPressed = Boolean(gamepad.buttons[12] && gamepad.buttons[12].pressed);
+      const downPressed = Boolean(gamepad.buttons[13] && gamepad.buttons[13].pressed);
+      const stickDirection = Math.abs(axis) >= GAMEPAD_DEADZONE ? Math.sign(axis) : 0;
+
+      if (upPressed && !downPressed) return -1;
+      if (downPressed && !upPressed) return 1;
+      return stickDirection;
+    }
+
+    function readGamepads() {
+      if (!navigator.getGamepads) return [];
+      return Array.from(navigator.getGamepads());
+    }
+
+    function handleGamepadStart(gamepads) {
+      gamepads.forEach((gamepad, index) => {
+        if (!gamepad) {
+          pressedStartButtons.delete(index);
+          return;
+        }
+
+        const pressed = Boolean(gamepad.buttons[9] && gamepad.buttons[9].pressed);
+        if (pressed && !pressedStartButtons.has(index)) togglePlayback();
+        if (pressed) pressedStartButtons.add(index);
+        else pressedStartButtons.delete(index);
+      });
+    }
+
+    function movePaddle(paddle, direction, dimensions, deltaSeconds) {
+      const halfHeight = dimensions.paddleHeight / dimensions.height / 2;
+      paddle.y = clamp(
+        paddle.y + direction * PADDLE_SPEED * deltaSeconds,
+        halfHeight,
+        1 - halfHeight
+      );
+    }
+
+    function updatePaddles(dimensions, deltaSeconds, gamepads) {
+      const leftDirection =
+        Number(held.leftDown) - Number(held.leftUp) ||
+        getGamepadDirection(gamepads[0]);
+      movePaddle(paddles.left, leftDirection, dimensions, deltaSeconds);
+
+      if (game.mode === "cpu") {
+        const target = ball.y;
+        const difference = target - paddles.right.y;
+        const aiDirection = Math.abs(difference) < 0.015 ? 0 : Math.sign(difference);
+        movePaddle(paddles.right, aiDirection * 0.88, dimensions, deltaSeconds);
+      } else {
+        const rightDirection =
+          Number(held.rightDown) - Number(held.rightUp) ||
+          getGamepadDirection(gamepads[1]);
+        movePaddle(paddles.right, rightDirection, dimensions, deltaSeconds);
+      }
+    }
+
+    function bounceOffPaddle(side, paddle, dimensions) {
+      const centerX = ball.x * dimensions.width;
+      const centerY = ball.y * dimensions.height;
+      const radius = dimensions.ballSize / 2;
+      const paddleX = side === "left" ? dimensions.leftX : dimensions.rightX;
+      const paddleY = paddle.y * dimensions.height - dimensions.paddleHeight / 2;
+      const movingTowardPaddle = side === "left" ? ball.vx < 0 : ball.vx > 0;
+
+      if (!movingTowardPaddle) return false;
+
+      const overlapsX = side === "left"
+        ? centerX - radius <= paddleX + dimensions.paddleWidth && centerX + radius >= paddleX
+        : centerX + radius >= paddleX && centerX - radius <= paddleX + dimensions.paddleWidth;
+      const overlapsY =
+        centerY + radius >= paddleY &&
+        centerY - radius <= paddleY + dimensions.paddleHeight;
+
+      if (!overlapsX || !overlapsY) return false;
+
+      const hitPosition = clamp(
+        (centerY - paddle.y * dimensions.height) / (dimensions.paddleHeight / 2),
+        -1,
+        1
+      );
+      const nextSpeed = Math.min(Math.abs(ball.vx) * 1.045, MAX_BALL_SPEED_X);
+      ball.vx = side === "left" ? nextSpeed : -nextSpeed;
+      ball.vy = hitPosition * 1.05;
+      ball.x = side === "left"
+        ? (paddleX + dimensions.paddleWidth + radius) / dimensions.width
+        : (paddleX - radius) / dimensions.width;
+      return true;
+    }
+
+    function scorePoint(side) {
+      if (game.status !== "running") return;
+
+      if (side === "left") game.leftScore += 1;
+      else game.rightScore += 1;
+      updateScoreboard();
+
+      if (game.leftScore >= WINNING_SCORE || game.rightScore >= WINNING_SCORE) {
+        game.winner = game.leftScore >= WINNING_SCORE ? "left" : "right";
+        game.status = "gameover";
+        liveMessage.textContent = "Match complete.";
+        updateGameUI();
+        return;
+      }
+
+      const playerName = side === "left" ? "Player 1" : game.mode === "cpu" ? "Computer" : "Player 2";
+      liveMessage.textContent = `${playerName} scores.`;
+      game.status = "point";
+      resetBall(side === "left" ? 1 : -1);
+      clearPointTimer();
+      game.pointTimer = window.setTimeout(() => {
+        game.pointTimer = null;
+        if (game.status === "point") {
+          game.status = "running";
+          liveMessage.textContent = "";
+        }
+      }, 650);
+    }
+
+    function updateBall(deltaSeconds, dimensions) {
+      ball.x += ball.vx * deltaSeconds;
+      ball.y += ball.vy * deltaSeconds;
+
+      const radiusX = (dimensions.ballSize / 2) / dimensions.width;
+      const radiusY = (dimensions.ballSize / 2) / dimensions.height;
+
+      if (ball.y <= radiusY) {
+        ball.y = radiusY;
+        ball.vy = Math.abs(ball.vy);
+      } else if (ball.y >= 1 - radiusY) {
+        ball.y = 1 - radiusY;
+        ball.vy = -Math.abs(ball.vy);
+      }
+
+      bounceOffPaddle("left", paddles.left, dimensions);
+      bounceOffPaddle("right", paddles.right, dimensions);
+
+      if (ball.x < -radiusX) scorePoint("right");
+      else if (ball.x > 1 + radiusX) scorePoint("left");
+    }
+
+    function render(dimensions) {
+      const leftY = paddles.left.y * dimensions.height - dimensions.paddleHeight / 2;
+      const rightY = paddles.right.y * dimensions.height - dimensions.paddleHeight / 2;
+      const ballLeft = ball.x * dimensions.width - dimensions.ballSize / 2;
+      const ballTop = ball.y * dimensions.height - dimensions.ballSize / 2;
+
+      leftPaddleEl.style.width = `${dimensions.paddleWidth}px`;
+      leftPaddleEl.style.height = `${dimensions.paddleHeight}px`;
+      leftPaddleEl.style.left = `${dimensions.leftX}px`;
+      leftPaddleEl.style.top = `${leftY}px`;
+      rightPaddleEl.style.width = `${dimensions.paddleWidth}px`;
+      rightPaddleEl.style.height = `${dimensions.paddleHeight}px`;
+      rightPaddleEl.style.left = `${dimensions.rightX}px`;
+      rightPaddleEl.style.top = `${rightY}px`;
+      ballEl.style.width = `${dimensions.ballSize}px`;
+      ballEl.style.height = `${dimensions.ballSize}px`;
+      ballEl.style.left = `${ballLeft}px`;
+      ballEl.style.top = `${ballTop}px`;
+    }
+
+    function gameLoop(timestamp) {
+      const deltaSeconds = game.lastFrame === 0
+        ? 0
+        : Math.min((timestamp - game.lastFrame) / 1000, 0.03);
+      game.lastFrame = timestamp;
+
+      const dimensions = getDimensions();
+      const gamepads = readGamepads();
+      handleGamepadStart(gamepads);
+
+      if (game.status === "running") {
+        updatePaddles(dimensions, deltaSeconds, gamepads);
+        updateBall(deltaSeconds, dimensions);
+      }
+
+      render(dimensions);
+      requestAnimationFrame(gameLoop);
+    }
+
+    function setHeldControl(player, direction, value) {
+      const side = player === "left" ? "left" : "right";
+      const movement = direction < 0 ? "Up" : "Down";
+      held[`${side}${movement}`] = value;
+    }
+
+    document.querySelectorAll("[data-mode]").forEach((button) => {
+      button.addEventListener("click", () => changeMode(button.dataset.mode));
+    });
+
+    startButton.addEventListener("click", startMatch);
+    pauseButton.addEventListener("click", pauseMatch);
+
+    window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      const controls = {
+        w: "leftUp",
+        s: "leftDown",
+        arrowup: "rightUp",
+        arrowdown: "rightDown"
+      };
+
+      if (controls[key]) {
+        held[controls[key]] = true;
+        event.preventDefault();
+      } else if (event.code === "Space" && !event.repeat) {
+        if (event.target instanceof HTMLButtonElement) return;
+        event.preventDefault();
+        togglePlayback();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.toLowerCase();
+      const controls = {
+        w: "leftUp",
+        s: "leftDown",
+        arrowup: "rightUp",
+        arrowdown: "rightDown"
+      };
+
+      if (controls[key]) held[controls[key]] = false;
+    });
+
+    window.addEventListener("blur", () => {
+      Object.keys(held).forEach((key) => {
+        held[key] = false;
+      });
+      pointerControls.clear();
+    });
+
+    document.querySelectorAll(".control-button").forEach((button) => {
+      const player = button.dataset.player;
+      const direction = Number(button.dataset.direction);
+      const key = `${player}:${direction}`;
+
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        pointerControls.set(event.pointerId, key);
+        button.setPointerCapture(event.pointerId);
+        setHeldControl(player, direction, true);
+      });
+
+      const stopPointer = (event) => {
+        if (!pointerControls.has(event.pointerId)) return;
+        pointerControls.delete(event.pointerId);
+        const stillHeld = Array.from(pointerControls.values()).includes(key);
+        setHeldControl(player, direction, stillHeld);
+      };
+
+      button.addEventListener("pointerup", stopPointer);
+      button.addEventListener("pointercancel", stopPointer);
+      button.addEventListener("lostpointercapture", stopPointer);
+    });
+
+    document.querySelectorAll("[data-mode]").forEach((button) => {
+      button.addEventListener("keydown", (event) => {
+        if (event.code === "Space") event.stopPropagation();
+      });
+    });
+
+    window.addEventListener("gamepadconnected", updateConnectionStatus);
+    window.addEventListener("gamepaddisconnected", updateConnectionStatus);
+
     updateScoreboard();
+    updateModeUI();
     resetBall(1);
-  }
-
-  if(ball.x>boardWidth){
-    leftScore++;
-    updateScoreboard();
-    resetBall(-1);
-  }
-}
-
-/* Keyboard */
-
-window.addEventListener("keydown",(e)=>{
-  if(e.key in keys){
-    keys[e.key]=true;
-  }
-});
-
-window.addEventListener("keyup",(e)=>{
-  if(e.key in keys){
-    keys[e.key]=false;
-  }
-});
-
-/* Mobile Buttons */
-
-function upStart(){
-  keys.ArrowUp=true;
-}
-
-function upStop(){
-  keys.ArrowUp=false;
-}
-
-function downStart(){
-  keys.ArrowDown=true;
-}
-
-function downStop(){
-  keys.ArrowDown=false;
-}
-
-upBtn.addEventListener("touchstart",upStart);
-upBtn.addEventListener("touchend",upStop);
-
-downBtn.addEventListener("touchstart",downStart);
-downBtn.addEventListener("touchend",downStop);
-
-upBtn.addEventListener("mousedown",upStart);
-upBtn.addEventListener("mouseup",upStop);
-
-downBtn.addEventListener("mousedown",downStart);
-downBtn.addEventListener("mouseup",downStop);
-
-function gameLoop(){
-
-  updateLeftPaddle();
-  updateRightPaddle();
-  updateBall();
-  render();
-
-  requestAnimationFrame(gameLoop);
-}
-
-updateScoreboard();
-resetBall(1);
-render();
-gameLoop();
-
-</script>
-
+    updateGameUI();
+    updateConnectionStatus();
+    requestAnimationFrame(gameLoop);
+  </script>
 </body>
 </html>
